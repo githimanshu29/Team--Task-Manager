@@ -1,62 +1,40 @@
-# Team Task Manager — Backend API
+# Team Task Manager — Full Stack Application
 
-A REST API for a collaborative task management platform with role-based access control, JWT authentication with refresh token rotation, project and team management, and task tracking with dashboard aggregations.
+A collaborative task management platform built with the MERN stack (MongoDB, Express, React, Node.js). This application features a "Global Workspace" environment, allowing teams to seamlessly share projects and tasks in real-time, utilizing Role-Based Access Control (RBAC), JWT authentication with refresh token rotation, and RTK Query short-polling for instant UI updates.
 
 ## Tech Stack
 
-- Node.js with Express 5
-- MongoDB with Mongoose
-- JSON Web Tokens (access + refresh)
-- bcrypt for password hashing
-- express-validator for input validation
-- cookie-parser for httpOnly refresh token cookies
-- express-rate-limit for brute-force protection
+### Backend (Node.js & Express)
+- **Node.js with Express 5**: RESTful API handling.
+- **MongoDB with Mongoose**: Relational data modeling with advanced aggregation pipelines.
+- **JSON Web Tokens**: Secure authentication utilizing access tokens and httpOnly refresh cookies.
+- **bcryptjs**: Password hashing and security.
+- **express-validator**: Middleware for strict input validation.
+- **express-rate-limit**: Brute-force and DDOS protection.
 
-## Project Structure
+### Frontend (React & Vite)
+- **React 18 & Vite**: Lightning-fast frontend tooling and rendering.
+- **Redux Toolkit (RTK) & RTK Query**: Advanced global state management, automated data fetching, caching, and background short-polling for real-time reactivity.
+- **Tailwind CSS**: Utility-first CSS framework for a responsive, modern, and clean UI.
+- **React Hook Form**: Performant and flexible form state management.
+- **React Router DOM**: Client-side routing with nested layouts and protected guards.
 
-```
-Server/
-  server.js                    Entry point. Mounts middleware and all route groups.
-  .env                         Environment variables. Never commit this file.
-  src/
-    config/
-      db.js                    Mongoose connection with timeout config.
-    models/
-      User.js                  name, email, password (bcrypt), role, refreshToken
-      Project.js               name, description, owner ref, members[] ref
-      Task.js                  title, description, project ref, assignee ref, createdBy ref, status, priority, dueDate
-    middlewares/
-      protect.js               Verifies access token, loads user from DB, attaches full user doc to req.user
-      isAdmin.js               Returns 403 if req.user.role is not Admin
-      validate.js              Collects express-validator errors, returns 422 with field list if any fail
-      rateLimiter.js           Global 1000 req/15min limiter, auth-specific 100 req/15min limiter
-      errorHandler.js          Central error handler. Handles ApiError, Mongoose errors, JWT errors.
-      verify.js                Not used. Kept for reference only.
-    controllers/
-      auth.controller.js       register, login, refreshToken, logout, getMe
-      project.controller.js    createProject, getProjects, getProjectById, updateProject, deleteProject, addMember, removeMember
-      task.controller.js       createTask, getTasks, getMyTasks, getTaskById, updateTask, deleteTask
-      dashboard.controller.js  getDashboard - runs parallel aggregations
-      user.controller.js       getAllUsers, getUserById, updateUserRole, deleteUser
-    routes/
-      auth.route.js
-      project.route.js
-      tasks.route.js
-      users.route.js
-      routes.dashboard.js
-    validators/
-      authValidate.js          signupRules, loginRules
-      projectValidator.js      createProjectRules, updateProjectRules, addMemberRules
-      taskValidator.js         createTaskRules, updateTaskRules
-    utils/
-      ApiError.js              Custom error class with statusCode property
-```
+---
+
+## Project Architecture & Data Flow
+
+This application uses a **Global Workspace Model**.
+- All authenticated users (Admins and Members) have read-access to all projects and tasks globally within the company. 
+- Real-time updates are achieved via **RTK Query Short-Polling**. The frontend silently checks for new data every 3 seconds, instantly rendering any changes made by other team members without requiring page reloads or a WebSocket server.
+- **Cache Integrity:** Upon user logout, the Redux store aggressively purges its cache (`resetApiState()`) to prevent data leakage between different sessions on the same browser.
+
+---
 
 ## Environment Variables
 
 Create a `.env` file inside the `Server/` directory.
 
-```
+```env
 MONGO_URI=your_mongodb_connection_string/database-name
 PORT=6000
 JWT_ACCESS_SECRET=minimum_32_character_random_string
@@ -64,55 +42,66 @@ JWT_REFRESH_SECRET=different_minimum_32_character_random_string
 NODE_ENV=development
 ```
 
-For production also set:
+For production deployments, also set:
 
-```
+```env
 CLIENT_URL=https://your-frontend-domain.com
 ```
 
-Multiple frontend origins can be separated by commas.
+---
 
-## Running the Server
+## Running the Project
 
-Development:
+### Development Mode
 
+You will need two terminal windows to run the frontend and backend simultaneously.
+
+**Terminal 1 (Backend):**
 ```bash
 cd Server
 npm install
 npm run dev
 ```
 
-Production:
-
+**Terminal 2 (Frontend):**
 ```bash
-npm start
+cd Frontend
+npm install
+npm run dev
 ```
 
-In production, set `NODE_ENV=production` and `CLIENT_URL` in your host environment. CORS will restrict to those origins. Cookies will be set with `secure: true` and `sameSite: none`.
+### Production / Deployment Mode
 
-## Authentication
+In a unified deployment (like Render or Heroku), the Node.js backend serves the compiled React frontend.
 
-Every protected route requires `Authorization: Bearer <accessToken>` in the request header.
+1. Set `NODE_ENV=production` and `CLIENT_URL` in your host environment. 
+2. Build the frontend: `cd Frontend && npm run build`
+3. Start the server: `cd Server && npm start`
 
-Access tokens expire in 15 minutes. Refresh tokens expire in 7 days and are stored in an httpOnly cookie plus persisted in MongoDB for validation. On each refresh call the old token is invalidated and a new pair is issued (token rotation). Logging out clears both the cookie and the DB record.
+---
 
-## Role-Based Access Control
+## Role-Based Access Control (RBAC)
+
+The application enforces strict security based on user roles (`Admin` or `Member`). While Members can *view* all global data, the API rejects unauthorized mutations.
 
 | Action | Admin | Member |
 |---|---|---|
-| Create project | Yes | No |
-| Delete project | Yes | No |
-| Add or remove project members | Yes | No |
-| Create task | Yes | No |
-| Edit any task field | Yes | No |
-| Update own task status | Yes | Yes |
-| View own projects | Yes | Yes |
-| View own tasks | Yes | Yes |
-| Access team management | Yes | No |
+| View all global projects and tasks | Yes | Yes |
+| Update own assigned task status | Yes | Yes |
+| Create new projects | Yes | No |
+| Delete projects | Yes | No |
+| Manage project team members | Yes | No |
+| Create tasks | Yes | No |
+| Edit *any* task field (Title, Date, Assignee) | Yes | No |
+| Access Team Management Dashboard | Yes | No |
+| Create new Users directly from UI | Yes | No |
+| Delete/Promote Users | Yes | No |
 
-On `PATCH /api/tasks/:id`, Members can only send `status`. All other fields are silently ignored. Admins can update any field.
+*Note: On `PATCH /api/tasks/:id`, Members can only send `status` updates. All other fields in the payload are silently stripped by the controller. Admins can update any field.*
 
-## API Reference
+---
+
+## Backend API Reference
 
 ### Auth — `/api/auth`
 
@@ -129,68 +118,47 @@ On `PATCH /api/tasks/:id`, Members can only send `status`. All other fields are 
 | Method | Route | Access | Description |
 |---|---|---|---|
 | POST | / | Admin | Create project. Owner is auto-added as member. |
-| GET | / | Auth | List all projects the user belongs to |
-| GET | /:id | Auth, member | Project detail with populated members |
+| GET | / | Auth | List all projects globally |
+| GET | /:id | Auth | Project detail with populated members |
 | PATCH | /:id | Admin | Update name or description |
-| DELETE | /:id | Admin | Delete project and all its tasks |
-| POST | /:id/members | Admin | Add a user to the project |
+| DELETE | /:id | Admin | Delete project and cascade delete all its tasks |
+| POST | /:id/members | Admin | Add a user to the project's member list |
 | DELETE | /:id/members/:userId | Admin | Remove a user from the project |
 
 ### Tasks — `/api/tasks`
 
 | Method | Route | Access | Description |
 |---|---|---|---|
-| POST | / | Admin | Create task. Assignee must be a project member. |
-| GET | /?projectId= | Auth, member | All tasks for a project |
-| GET | /my | Auth | All tasks assigned to the logged-in user |
-| GET | /:id | Auth, member | Single task detail |
-| PATCH | /:id | Auth, member | Admin updates any field. Member updates status only. |
+| POST | / | Admin | Create task. |
+| GET | /?projectId= | Auth | All tasks for a specific project |
+| GET | /my | Auth | All tasks globally (powers "All Tasks" view) |
+| GET | /:id | Auth | Single task detail |
+| PATCH | /:id | Auth | Admin updates any field. Member updates status only. |
 | DELETE | /:id | Admin | Delete task |
-
-Optional query params on `GET /api/tasks`: `status`, `priority`, `assignee`.
 
 ### Users — `/api/users`
 
 | Method | Route | Access | Description |
 |---|---|---|---|
-| GET | / | Admin | All users |
-| GET | /:id | Admin | Single user |
-| PATCH | /:id/role | Admin | Promote or demote user |
-| DELETE | /:id | Admin | Delete user |
+| POST | / | Admin | Manually register a new team member |
+| GET | / | Admin | List all registered users |
+| GET | /:id | Admin | Fetch single user |
+| PATCH | /:id/role | Admin | Promote to Admin or demote to Member |
+| DELETE | /:id | Admin | Permanently delete user |
 
 ### Dashboard — `/api/dashboard`
 
 | Method | Route | Access | Description |
 |---|---|---|---|
-| GET | / | Auth | Aggregated stats for the logged-in user |
+| GET | / | Auth | Aggregated stats (Task counts, Status/Priority breakdowns) |
 
-Response includes: project count, total assigned tasks, overdue count, status breakdown per project, priority breakdown, and 5 most recently updated tasks.
+*Response leverages MongoDB `Promise.all` aggregation pipelines for ultra-fast load times.*
 
-## Error Format
-
-All errors return:
-
-```json
-{
-  "success": false,
-  "message": "Description of what went wrong"
-}
-```
-
-Validation errors (422) also include:
-
-```json
-{
-  "errors": [
-    { "field": "email", "message": "Invalid email format" }
-  ]
-}
-```
+---
 
 ## Security Notes
 
-- Passwords use bcrypt with 10 salt rounds.
-- Refresh token rotation means a stolen token is invalidated on the next legitimate refresh.
-- Production cookies are HTTPS-only and cross-domain safe.
-- Rate limiting protects auth routes from brute force.
-- The `error.message` field is included in 500 responses during development. Strip it from error responses before going to production if you do not want internals exposed.
+- **Password Storage**: Passwords are hashed utilizing `bcryptjs` with 10 salt rounds.
+- **Token Rotation**: The refresh token rotation mechanism ensures a stolen token is invalidated on the next legitimate refresh.
+- **Cookies**: Production cookies are strictly `HTTPS-only` and cross-domain safe (`sameSite: none`).
+- **Data Pruning**: Passwords are automatically pruned from all database queries via Mongoose `.select('-password')`.

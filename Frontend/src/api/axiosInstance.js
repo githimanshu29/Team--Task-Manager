@@ -3,7 +3,7 @@ import { loadToken, saveToken, clearToken, clearUser } from "../utils/tokenUtils
 
 // In development, Vite proxy forwards /api to localhost:6000.
 // In production, set VITE_API_URL in your host environment.
-const BASE_URL = import.meta.env.VITE_API_URL || "/api";
+const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:6000/api";
 
 const axiosInstance = axios.create({
   baseURL: BASE_URL,
