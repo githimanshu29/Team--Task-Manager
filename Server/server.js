@@ -6,6 +6,7 @@ import cors from "cors";
 import mongoose, { connect } from "mongoose";
 import cookieParser from "cookie-parser";
 import connectDB from "./src/config/db.js";
+import authRoutes from "./src/routes/auth.route.js";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -27,6 +28,7 @@ app.get("/", (req, res) => {
 });
 
 //routes
+app.use("/api/auth", authRoutes);
 
 connectDB();
 
