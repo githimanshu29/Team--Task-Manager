@@ -12,6 +12,37 @@ export const getAllUsers = async (req, res, next) => {
   }
 };
 
+// POST /api/users
+// Admin only. Manually create a team member.
+export const createUser = async (req, res, next) => {
+  try {
+    const { name, email, password, role } = req.body;
+
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      throw new ApiError(400, "User already exists with this email");
+    }
+
+    const user = await User.create({
+      name,
+      email,
+      password,
+      role: role || "Member",
+    });
+
+    const safeUser = {
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    };
+
+    res.status(201).json({ success: true, message: "User created", user: safeUser });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // GET /api/users/:id
 export const getUserById = async (req, res, next) => {
   try {

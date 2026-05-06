@@ -24,10 +24,10 @@ export const createProject = async (req, res, next) => {
 };
 
 //  GET /api/projects
-// Returns only projects the requesting user is a member of
+// Returns all projects for all users globally
 export const getProjects = async (req, res, next) => {
   try {
-    const projects = await Project.find({ members: req.user._id })
+    const projects = await Project.find()
       .populate("owner", "name email")
       .populate("members", "name email role")
       .sort({ createdAt: -1 });
@@ -66,13 +66,6 @@ export const getProjectById = async (req, res, next) => {
       .populate("members", "name email role");
 
     if (!project) throw new ApiError(404, "Project not found");
-
-    // Block access if the user is not a member of this project
-    const isMember = project.members.some(
-      (m) => m._id.toString() === req.user._id.toString(),
-    );
-    if (!isMember)
-      throw new ApiError(403, "You are not a member of this project");
 
     res.json({ success: true, project });
   } catch (err) {

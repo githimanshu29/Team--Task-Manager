@@ -1,5 +1,6 @@
 import User from "../models/User.js";
 import jwt from "jsonwebtoken";
+import ApiError from "../utils/ApiError.js";
 
 // helper functions to generate tokens
 const generateAccessToken = (userId) => {
@@ -36,7 +37,6 @@ export const register = async (req, res) => {
       role,
     });
 
-    // 🚨 Safety check
     if (!user || !user._id) {
       return res.status(500).json({
         success: false,
@@ -80,7 +80,7 @@ export const register = async (req, res) => {
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: "Server error hello ji",
+      message: "Registration failed",
       error: error.message,
     });
   }
@@ -93,15 +93,14 @@ export const login = async (req, res) => {
     if (!email || !password) {
       return res.status(400).json({
         success: false,
-        message: "Provide valide email and password",
+        message: "Email and password are required",
       });
     }
-    // check user exists
     const user = await User.findOne({ email });
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: "Invalid email or password. user exizt",
+        message: "Invalid email or password",
       });
     }
 
@@ -138,6 +137,7 @@ export const login = async (req, res) => {
       id: user._id,
       name: user.name,
       email: user.email,
+      role: user.role,
     };
 
     res.status(200).json({
@@ -186,14 +186,11 @@ export const refreshToken = async (req, res) => {
     user.refreshToken = newRefreshToken;
     await user.save();
 
-    res.cookie("refreshToken", refreshToken, {
+    res.cookie("refreshToken", newRefreshToken, {
       httpOnly: true,
       maxAge: 7 * 24 * 60 * 60 * 1000,
-      secure: process.env.NODE_ENV === "production", // HTTPS only in prod
-      sameSite:
-        process.env.NODE_ENV === "production" // cross-domain in prod
-          ? "none"
-          : "lax",
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
       path: "/",
     });
 
@@ -219,7 +216,7 @@ export const logout = async (req, res) => {
       const user = await User.findOne({ refreshToken: refreshToken });
 
       if (user) {
-        user.refreshToken = null; //this makes user logout
+        user.refreshToken = null;
         await user.save();
       }
     }
@@ -241,5 +238,26 @@ export const logout = async (req, res) => {
       message: "Server error",
       error: error.message,
     });
+  }
+};
+
+export const getMe = async (req, res, next) => {
+  try {
+    // req.user is the Mongoose doc attached by protect middleware
+    const user = await User.findById(req.user._id).select("-password -refreshToken");
+    if (!user) throw new ApiError(404, "User not found");
+
+    res.json({
+      success: true,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        createdAt: user.createdAt,
+      },
+    });
+  } catch (err) {
+    next(err);
   }
 };

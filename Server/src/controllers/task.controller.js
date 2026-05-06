@@ -18,8 +18,8 @@ export const createTask = async (req, res, next) => {
     const { title, description, project, assignee, status, priority, dueDate } =
       req.body;
 
-    // Verify project exists and requester is a member
-    await assertProjectMember(project, req.user._id);
+    const proj = await Project.findById(project);
+    if (!proj) throw new ApiError(404, "Project not found");
 
     // If assigning to someone, they must also be a project member
     if (assignee) {
@@ -63,8 +63,6 @@ export const getTasks = async (req, res, next) => {
     if (!projectId)
       throw new ApiError(400, "projectId query param is required");
 
-    await assertProjectMember(projectId, req.user._id);
-
     // Build dynamic filter — only include fields that were actually provided
     const filter = { project: projectId };
     if (status) filter.status = status;
@@ -83,10 +81,10 @@ export const getTasks = async (req, res, next) => {
 };
 
 // GET /api/tasks/my
-// Returns all tasks assigned to the logged-in user across all projects
+// Returns all tasks across all projects
 export const getMyTasks = async (req, res, next) => {
   try {
-    const tasks = await Task.find({ assignee: req.user._id })
+    const tasks = await Task.find()
       .populate("project", "name")
       .populate("createdBy", "name email")
       .sort({ dueDate: 1 }); // Sort by due date so overdue tasks surface first
@@ -107,12 +105,6 @@ export const getTaskById = async (req, res, next) => {
 
     if (!task) throw new ApiError(404, "Task not found");
 
-    // Check project membership
-    const isMember = task.project.members.some(
-      (m) => m.toString() === req.user._id.toString(),
-    );
-    if (!isMember) throw new ApiError(403, "Access denied");
-
     res.json({ success: true, task });
   } catch (err) {
     next(err);
@@ -127,12 +119,6 @@ export const updateTask = async (req, res, next) => {
       "members",
     );
     if (!task) throw new ApiError(404, "Task not found");
-
-    // Check project membership
-    const isMember = task.project.members.some(
-      (m) => m.toString() === req.user._id.toString(),
-    );
-    if (!isMember) throw new ApiError(403, "Access denied");
 
     // RBAC: Admins can update any field; Members can only change status
     const isAdmin = req.user.role === "Admin";

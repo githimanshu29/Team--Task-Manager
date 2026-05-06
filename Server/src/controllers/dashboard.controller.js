@@ -9,9 +9,8 @@ export const getDashboard = async (req, res, next) => {
     const now = new Date();
 
     // Get all project IDs this user belongs to
-    const userProjects = await Project.find({ members: userId }).select(
-      "_id name",
-    );
+    // Allow users to see stats across all projects in the workspace
+    const userProjects = await Project.find().select("_id name");
     const projectIds = userProjects.map((p) => p._id);
 
     // Run all aggregations in parallel for performance
@@ -22,12 +21,11 @@ export const getDashboard = async (req, res, next) => {
       priorityBreakdown,
       recentTasks,
     ] = await Promise.all([
-      // Total tasks assigned to this user
-      Task.countDocuments({ assignee: userId }),
+      // Total tasks across company
+      Task.countDocuments(),
 
       // Overdue = past due date and not done
       Task.countDocuments({
-        assignee: userId,
         dueDate: { $lt: now },
         status: { $ne: "Done" },
       }),
@@ -45,8 +43,8 @@ export const getDashboard = async (req, res, next) => {
         { $group: { _id: "$priority", count: { $sum: 1 } } },
       ]),
 
-      // 5 most recently updated tasks assigned to this user
-      Task.find({ assignee: userId })
+      // 5 most recently updated tasks
+      Task.find()
         .sort({ updatedAt: -1 })
         .limit(5)
         .populate("project", "name")
